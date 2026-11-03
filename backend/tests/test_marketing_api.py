@@ -307,3 +307,45 @@ class TestRegression:
             },
         )
         assert r.status_code == 200
+
+
+# ---------- Date param validation ----------
+class TestDateValidation:
+    """Bad date query params must produce a 400 with a helpful message,
+    never a 500 from an unhandled ValueError."""
+
+    DEMO_PATHS = [
+        "/analytics/ads/meta",
+        "/analytics/ads/google",
+        "/analytics/organic/search-console",
+        "/analytics/crm",
+    ]
+    BAD_VALUES = ["garbage", "2026-13-45", "01/02/2026", "xdaysAgo", "-5daysAgo", "7 daysAgo"]
+
+    @pytest.mark.parametrize("path", DEMO_PATHS)
+    @pytest.mark.parametrize("bad", BAD_VALUES)
+    def test_bad_start_date_is_400(self, client, path, bad):
+        r = client.get(f"{API}{path}", params={"start_date": bad})
+        assert r.status_code == 400, f"{path}?start_date={bad} -> {r.status_code} {r.text}"
+        assert "detail" in r.json()
+        assert bad in r.json()["detail"]
+
+    @pytest.mark.parametrize("path", DEMO_PATHS)
+    def test_bad_end_date_is_400(self, client, path):
+        r = client.get(f"{API}{path}", params={"end_date": "not-a-date"})
+        assert r.status_code == 400, f"{path} -> {r.status_code} {r.text}"
+
+    @pytest.mark.parametrize("path", DEMO_PATHS)
+    @pytest.mark.parametrize(
+        "params",
+        [
+            {},
+            {"start_date": "7daysAgo", "end_date": "today"},
+            {"start_date": "0daysAgo"},
+            {"start_date": "2026-01-01", "end_date": "2026-01-31"},
+        ],
+    )
+    def test_accepted_date_forms_still_200(self, client, path, params):
+        r = client.get(f"{API}{path}", params=params)
+        assert r.status_code == 200, f"{path} {params} -> {r.status_code} {r.text}"
+        assert "dateRange" in r.json()

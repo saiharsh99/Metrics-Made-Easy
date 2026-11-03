@@ -32,14 +32,19 @@ Connect Google Analytics & Microsoft Clarity data in a unified dashboard to view
 - 2026-04-28 — Ad platforms: added Campaign → Ad set / Ad group → Ad hierarchy with drill-down,
   breadcrumb pills and Reset button. Backend `marketing_demo.py` now generates child rows whose
   metrics sum back to parent (within ±0.05 spend / ±2 unit drift).
+- 2026-11-03 — Hardened date query-param handling: `_parse_date` now raises HTTP 400 with a
+  helpful message for malformed `start_date` / `end_date` / `period_*` values instead of letting
+  a `ValueError` surface as a 500. `<N>daysAgo` is strict (digits only; negatives rejected);
+  `today`, empty and ISO `YYYY-MM-DD` still accepted. 39 new tests in `test_marketing_api.py`
+  (`TestDateValidation`).
 
 ## Backlog
 ### P1
 - Replace Meta Ads demo with **live Marketing API** (collect access token + ad-account id in Settings).
 - Replace Google Ads demo with **live Google Ads API** (collect developer token + customer id + refresh token).
 - Replace Search Console demo with **live Search Console API** (OAuth refresh token).
-- Make landing-page seeding idempotent (currently only seeds when collection empty).
-- Wrap `_parse_date` in try/except in marketing endpoints → 400 instead of 500 on bad date strings.
+- Make landing-page seeding idempotent (startup seeding is currently disabled entirely —
+  re-check whether this item is still needed before picking it up).
 
 ### P2
 - AI Chatbots dashboard under "Organic updates" (Brand visibility on ChatGPT/Perplexity/Gemini).
@@ -51,7 +56,11 @@ Connect Google Analytics & Microsoft Clarity data in a unified dashboard to view
 
 ## Test status
 - `pytest /app/backend/tests/` — 42/44 (2 pre-existing seed-related failures unrelated to current
-  iteration). Marketing suite **17/17** including 4 hierarchy ID-consistency + sum-drift tests.
+  iteration). Marketing suite **56/56** = 17 original + 39 date-validation tests, including
+  4 hierarchy ID-consistency + sum-drift tests.
+- 2026-11-03 local run (uvicorn on 127.0.0.1:8099, no MongoDB available in that sandbox):
+  56/56 of the DB-free marketing + date-validation tests pass; the 5 tests that read
+  `/api/landing-pages` were skipped because no `mongod` could be started there.
 - Frontend Playwright walk-through: all data-testids present, drill-down works, breadcrumb pills clear
   filters individually, Reset returns to Campaigns level. Zero console errors after fix.
 

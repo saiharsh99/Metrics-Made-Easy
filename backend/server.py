@@ -138,15 +138,34 @@ async def _get_clarity_service() -> Optional[ClarityService]:
 
 
 def _parse_date(value: str, default_delta_days: int = 0) -> date:
+    """Parse a date query param.
+
+    Accepts ``None`` / ``""`` / ``"today"``, GA-style ``"<N>daysAgo"`` and
+    ISO ``YYYY-MM-DD``. Anything else raises a 400 instead of bubbling up a
+    ``ValueError`` as a 500.
+    """
     if value in {None, "", "today"}:
         return date.today() - timedelta(days=default_delta_days)
     if value.endswith("daysAgo"):
-        try:
-            n = int(value.replace("daysAgo", ""))
-            return date.today() - timedelta(days=n)
-        except ValueError:
-            pass
-    return date.fromisoformat(value)
+        raw = value[: -len("daysAgo")]
+        if raw.startswith("-") and raw[1:].isdigit():
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid date '{value}'. Days ago must not be negative.",
+            )
+        if not raw.isdigit():
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid date '{value}'. Expected YYYY-MM-DD, 'today' or '<N>daysAgo'.",
+            )
+        return date.today() - timedelta(days=int(raw))
+    try:
+        return date.fromisoformat(value)
+    except (ValueError, TypeError):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid date '{value}'. Expected YYYY-MM-DD, 'today' or '<N>daysAgo'.",
+        )
 
 
 async def _lp_by_id(lp_id: str) -> Dict[str, Any]:
