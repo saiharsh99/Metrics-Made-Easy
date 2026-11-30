@@ -1,0 +1,6 @@
+workspace.db
+*.db
+brief.md
+__pycache__/
+*.egg-info/
+.pytest_cache/

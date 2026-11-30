@@ -1,0 +1,20 @@
+[project]
+name = "ofinder"
+version = "0.1.0"
+description = "Find consumer-category demand-supply gaps from Google search demand and Amazon.in supply (India)."
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+# Only needed for `ofinder tag --llm`, which maps phrases the lexicon cannot place.
+llm = ["anthropic>=1.0.0"]
+
+[project.scripts]
+ofinder = "ofinder.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["ofinder*"]
