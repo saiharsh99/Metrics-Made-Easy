@@ -66,7 +66,7 @@ def test_brief_is_written_with_evidence_and_confidence(workspace, tmp_path, caps
     ws, base = workspace
     out = tmp_path / "brief.md"
     assert main([*base, "brief", CATEGORY, "--taxonomy", str(TAXONOMY), "-o", str(out)]) == 0
-    text = out.read_text()
+    text = out.read_text(encoding="utf-8")
     assert "Opportunity brief" in text
     assert "Demand evidence" in text and "Supply evidence" in text
     assert "Confidence:" in text

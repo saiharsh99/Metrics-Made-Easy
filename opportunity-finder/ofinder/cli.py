@@ -119,7 +119,7 @@ def cmd_brief(args) -> int:
         gaps, taxonomy.category_name, args.workspace, shortlist_size=args.limit
     )
     if args.out:
-        Path(args.out).write_text(text)
+        Path(args.out).write_text(text, encoding="utf-8")
         print(f"brief written to {args.out} ({len(gaps)} attributes, top {args.limit})")
     else:
         print(text)
