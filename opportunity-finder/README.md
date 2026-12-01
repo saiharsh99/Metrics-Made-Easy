@@ -6,6 +6,9 @@ not as a multi-tenant product.
 
 Seed category: **ceramic flower pots**, with the full size ladder (2″ to 24″) covered.
 
+Picking this up from a previous session? Read [HANDOVER.md](HANDOVER.md) first — it has
+the design decisions, what is left to do, and the one thing that will mislead you.
+
 Phase 1 covers Analysis 1 of the five-platform exercise — the two platforms with
 legitimate API access. Blinkit, Meta Ad Library and Reddit are Phases 2–3; see
 [Roadmap](#roadmap).
