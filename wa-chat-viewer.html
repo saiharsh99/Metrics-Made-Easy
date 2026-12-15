@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WhatsApp Chatbot Conversation Viewer</title>
+<style>
+  :root {
+    --bg: #f0f2f5; --panel: #ffffff; --border: #e3e6ea; --text: #111b21; --muted: #667781;
+    --accent: #008069; --accent-soft: #e7f5f1; --in: #ffffff; --out: #d9fdd3;
+    --chat-bg: #efeae2; --warn: #b54708; --warn-soft: #fef0c7; --sys: #e1f3fb;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--text); background: var(--bg); }
+  .app { display: grid; grid-template-columns: 340px 1fr; height: 100vh; }
+  aside { background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
+  .side-head { padding: 16px; border-bottom: 1px solid var(--border); }
+  .side-head h1 { font-size: 16px; margin: 0 0 4px; }
+  .side-head .sub { color: var(--muted); font-size: 12px; }
+  .totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .totals div { background: var(--bg); border-radius: 8px; padding: 8px; text-align: center; }
+  .totals b { display: block; font-size: 18px; }
+  .totals span { font-size: 11px; color: var(--muted); }
+  .tools { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+  .tools label { font-size: 12px; color: var(--muted); }
+  input[type=search] { width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font: inherit; background: var(--bg); }
+  input[type=search]:focus-visible, button:focus-visible, .conv:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .chip-btn { border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  .chip-btn[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .list { overflow-y: auto; flex: 1; }
+  .conv { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--border); background: none; padding: 12px 16px; cursor: pointer; font: inherit; color: inherit; }
+  .conv:hover { background: #f5f6f6; }
+  .conv[aria-current=true] { background: #f0f2f5; box-shadow: inset 3px 0 0 var(--accent); }
+  .conv .top { display: flex; justify-content: space-between; gap: 8px; }
+  .conv .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .conv .date { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .conv .preview { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+  .badges { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .badge { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--bg); color: var(--muted); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  .badge.good { background: var(--accent-soft); color: var(--accent); }
+  .empty-list { padding: 24px 16px; color: var(--muted); }
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .chat-head { background: var(--panel); border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .chat-head h2 { margin: 0; font-size: 16px; }
+  .chat-head .meta { color: var(--muted); font-size: 12px; }
+  .chat-head .stats { display: flex; gap: 6px; flex-wrap: wrap; }
+  .back { display: none; }
+  .chat { flex: 1; overflow-y: auto; background: var(--chat-bg); padding: 20px 6%; display: flex; flex-direction: column; gap: 6px; }
+  .placeholder { margin: auto; color: var(--muted); text-align: center; }
+  .msg { max-width: min(560px, 80%); padding: 8px 12px; border-radius: 8px; box-shadow: 0 1px 0.5px rgba(11,20,26,.13); word-wrap: break-word; }
+  .msg.user { align-self: flex-start; background: var(--in); border-top-left-radius: 0; }
+  .msg.bot { align-self: flex-end; background: var(--out); border-top-right-radius: 0; }
+  .msg.bot.fallback { background: var(--warn-soft); }
+  .msg p { margin: 0; }
+  .msg .who { font-size: 11px; font-weight: 600; color: var(--accent); margin-bottom: 2px; }
+  .msg.user .who { color: #53bdeb; }
+  .msg.fallback .who { color: var(--warn); }
+  .quote { border-left: 3px solid var(--accent); background: rgba(0,0,0,.05); border-radius: 4px; padding: 4px 8px; margin-bottom: 6px; font-size: 12px; color: var(--muted); max-height: 3.2em; overflow: hidden; }
+  .tap { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+  .tap code { font-size: 11px; background: var(--bg); padding: 1px 6px; border-radius: 4px; }
+  .sys { align-self: center; background: var(--sys); color: #1f5f78; font-size: 12px; border-radius: 8px; padding: 4px 12px; box-shadow: 0 1px 0.5px rgba(11,20,26,.1); }
+  .sys.hidden { display: none; }
+  .day { align-self: center; background: var(--panel); color: var(--muted); font-size: 12px; border-radius: 8px; padding: 4px 12px; margin: 8px 0; }
+  .load { font-size: 12px; color: var(--accent); cursor: pointer; text-decoration: underline; background: none; border: 0; padding: 0; font: inherit; font-size: 12px; }
+  @media (max-width: 760px) {
+    .app { grid-template-columns: 1fr; }
+    .app.open aside { display: none; }
+    .app:not(.open) main { display: none; }
+    .back { display: inline-flex; }
+    .chat { padding: 16px 12px; }
+    .msg { max-width: 90%; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside>
+    <div class="side-head">
+      <h1>Chatbot conversations</h1>
+      <div class="sub" id="source">Embedded export</div>
+      <div class="totals" id="totals"></div>
+    </div>
+    <div class="tools">
+      <label for="q">Search name, number or message</label>
+      <input type="search" id="q" placeholder="e.g. amenities">
+      <div class="row">
+        <button class="chip-btn" id="fFallback" aria-pressed="false">Has fallback</button>
+        <button class="chip-btn" id="fLead" aria-pressed="false">Lead created</button>
+        <button class="chip-btn" id="fSys" aria-pressed="true">Show system steps</button>
+      </div>
+      <div class="row">
+        <button class="load" id="loadBtn">Load another JSON export</button>
+        <input type="file" id="file" accept="application/json,.json" hidden>
+      </div>
+    </div>
+    <div class="list" id="list" role="list"></div>
+  </aside>
+  <main>
+    <div class="chat-head" id="head" hidden>
+      <div class="row">
+        <button class="chip-btn back" id="back">Back</button>
+        <div>
+          <h2 id="hName"></h2>
+          <div class="meta" id="hMeta"></div>
+        </div>
+      </div>
+      <div class="stats" id="hStats"></div>
+    </div>
+    <div class="chat" id="chat"><div class="placeholder">Select a conversation to read it.</div></div>
+  </main>
+</div>
+
+<script id="data" type="application/json">[]</script>
+<script>
+(() => {
+  const FALLBACK = /could not understand your request|can only assist you with/i;
+  const BUTTON_ID = /^[0-9a-f]{24}$/i;
+  const SYS = /(Custom Code|API Call) Success Result/i;
+  const ALLOWED = new Set(['P','STRONG','B','EM','I','U','BR','UL','OL','LI','A','SPAN']);
+
+  let convs = [];
+  let active = -1;
+  const $ = id => document.getElementById(id);
+
+  // Keep only simple formatting tags from bot HTML.
+  function sanitize(html) {
+    const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html');
+    const walk = node => {
+      [...node.childNodes].forEach(ch => {
+        if (ch.nodeType === 1) {
+          if (!ALLOWED.has(ch.tagName)) { ch.replaceWith(...ch.childNodes); walk(node); return; }
+          const href = ch.tagName === 'A' ? ch.getAttribute('href') : null;
+          [...ch.attributes].forEach(a => ch.removeAttribute(a.name));
+          if (href && /^https?:/i.test(href)) { ch.setAttribute('href', href); ch.setAttribute('target', '_blank'); ch.setAttribute('rel', 'noopener noreferrer'); }
+          walk(ch);
+        } else if (ch.nodeType !== 3) ch.remove();
+      });
+    };
+    const root = doc.body.firstChild;
+    walk(root);
+    return root.innerHTML.trim();
+  }
+  const plain = html => new DOMParser().parseFromString(html || '', 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const linkify = s => esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>').replace(/\n/g, '<br>');
+  const fmt = iso => iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+  const dur = (a, b) => { const s = Math.round((new Date(b) - new Date(a)) / 1000); return isNaN(s) ? '—' : s < 60 ? `${s}s` : `${Math.floor(s/60)}m ${s%60}s`; };
+  const phone = n => { n = String(n || ''); return n.startsWith('91') && n.length === 12 ? `+91 ${n.slice(2,7)} ${n.slice(7)}` : (n ? '+' + n : '—'); };
+
+  function prepare(raw) {
+    return raw.map(c => {
+      const msgs = (c.chat || []).map(m => {
+        const text = m.text || '';
+        const kind = !m.user && SYS.test(text) ? 'sys' : m.user ? 'user' : 'bot';
+        return { ...m, kind, plain: plain(text), fallback: !m.user && FALLBACK.test(plain(text)), buttonTap: m.user && BUTTON_ID.test(text.trim()) };
+      });
+      const userMsgs = msgs.filter(m => m.kind === 'user');
+      return {
+        ...c, msgs,
+        userCount: userMsgs.length,
+        botCount: msgs.filter(m => m.kind === 'bot').length,
+        fallbacks: msgs.filter(m => m.fallback).length,
+        lead: msgs.some(m => m.kind === 'sys' && /lsq create/i.test(m.plain)),
+        siteVisitAsk: msgs.some(m => /site visit|callback/i.test(m.plain) && !m.user),
+        haystack: [c.profileName, c.userNumber, ...msgs.map(m => m.plain)].join(' ').toLowerCase(),
+      };
+    }).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  }
+
+  function renderTotals() {
+    const users = convs.reduce((s, c) => s + c.userCount, 0);
+    const fb = convs.reduce((s, c) => s + c.fallbacks, 0);
+    $('totals').innerHTML = `
+      <div><b>${convs.length}</b><span>conversations</span></div>
+      <div><b>${users}</b><span>user messages</span></div>
+      <div><b>${fb}</b><span>fallbacks</span></div>`;
+  }
+
+  function lastUserText(c) {
+    const m = [...c.msgs].reverse().find(m => m.kind === 'user' && !m.buttonTap);
+    return m ? m.plain : 'Button taps only';
+  }
+
+  function renderList() {
+    const q = $('q').value.trim().toLowerCase();
+    const onlyFb = $('fFallback').getAttribute('aria-pressed') === 'true';
+    const onlyLead = $('fLead').getAttribute('aria-pressed') === 'true';
+    const items = convs.map((c, i) => ({ c, i })).filter(({ c }) =>
+      (!q || c.haystack.includes(q)) && (!onlyFb || c.fallbacks) && (!onlyLead || c.lead));
+    if (!items.length) { $('list').innerHTML = `<div class="empty-list">No conversations match. Clear the search or filters to see all ${convs.length}.</div>`; return; }
+    $('list').innerHTML = items.map(({ c, i }) => `
+      <button class="conv" role="listitem" data-i="${i}" aria-current="${i === active}">
+        <div class="top"><span class="name">${esc(c.profileName || 'Unknown')}</span><span class="date">${esc(fmt(c.createdAt))}</span></div>
+        <div class="preview">${esc(phone(c.userNumber))} · ${esc(lastUserText(c))}</div>
+        <div class="badges">
+          <span class="badge">${c.msgs.length} msgs</span>
+          ${c.fallbacks ? `<span class="badge warn">${c.fallbacks} fallback${c.fallbacks > 1 ? 's' : ''}</span>` : ''}
+          ${c.lead ? '<span class="badge good">Lead created</span>' : ''}
+          ${c.siteVisitAsk ? '<span class="badge good">Site visit offered</span>' : ''}
+        </div>
+      </button>`).join('');
+  }
+
+  function renderChat() {
+    const c = convs[active];
+    if (!c) return;
+    const showSys = $('fSys').getAttribute('aria-pressed') === 'true';
+    $('head').hidden = false;
+    $('hName').textContent = c.profileName || 'Unknown';
+    $('hMeta').textContent = `${phone(c.userNumber)} · ${c.accessType || ''} · ${fmt(c.createdAt)} → ${fmt(c.lastUpdatedAt)} (${dur(c.createdAt, c.lastUpdatedAt)})`;
+    $('hStats').innerHTML = `
+      <span class="badge">${c.userCount} user</span>
+      <span class="badge">${c.botCount} bot</span>
+      <span class="badge ${c.fallbacks ? 'warn' : ''}">${c.fallbacks} fallback${c.fallbacks === 1 ? "" : "s"}</span>
+      ${c.lead ? '<span class="badge good">Lead created</span>' : ''}`;
+
+    let html = `<div class="day">Conversation started ${esc(fmt(c.createdAt))}</div>`;
+    c.msgs.forEach(m => {
+      if (m.kind === 'sys') {
+        const label = m.plain.replace(/=>/g, '→');
+        html += `<div class="sys${showSys ? '' : ' hidden'}">⚙ ${esc(label)}</div>`;
+        return;
+      }
+      const quote = m.replyToText ? `<div class="quote">${esc(plain(m.replyToText))}</div>` : '';
+      let body;
+      if (m.kind === 'user') {
+        body = m.buttonTap
+          ? `<span class="tap">Tapped a button / list option <code>${esc(m.text)}</code></span>`
+          : linkify(m.text);
+      } else {
+        body = sanitize(m.text) || '<em>(empty)</em>';
+      }
+      const who = m.kind === 'user' ? esc(c.profileName || 'User') : (m.fallback ? 'Bot · fallback' : 'Bot');
+      html += `<div class="msg ${m.kind}${m.fallback ? ' fallback' : ''}"><div class="who">${who}</div>${quote}${body}</div>`;
+    });
+    html += `<div class="day">Last update ${esc(fmt(c.lastUpdatedAt))}</div>`;
+    $('chat').innerHTML = html;
+    $('chat').scrollTop = 0;
+    $('app').classList.add('open');
+  }
+
+  function load(raw, label) {
+    if (!Array.isArray(raw)) raw = [raw];
+    convs = prepare(raw);
+    active = -1;
+    $('source').textContent = label;
+    $('head').hidden = true;
+    $('chat').innerHTML = '<div class="placeholder">Select a conversation to read it.</div>';
+    renderTotals(); renderList();
+  }
+
+  $('list').addEventListener('click', e => {
+    const b = e.target.closest('.conv'); if (!b) return;
+    active = +b.dataset.i; renderList(); renderChat();
+  });
+  $('q').addEventListener('input', renderList);
+  ['fFallback', 'fLead', 'fSys'].forEach(id => $(id).addEventListener('click', e => {
+    const btn = e.currentTarget;
+    btn.setAttribute('aria-pressed', btn.getAttribute('aria-pressed') !== 'true');
+    if (id === 'fSys') renderChat(); else renderList();
+  }));
+  $('back').addEventListener('click', () => $('app').classList.remove('open'));
+  $('loadBtn').addEventListener('click', () => $('file').click());
+  $('file').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { load(JSON.parse(await f.text()), f.name); }
+    catch (err) { alert(`Couldn't read ${f.name} as JSON: ${err.message}. Check it's the chatbot export file and try again.`); }
+  });
+
+  let initial = [];
+  try { initial = JSON.parse($('data').textContent); } catch { initial = []; }
+  load(initial, initial.length ? 'Embedded export' : 'No data yet — load a JSON export');
+})();
+</script>
+</body>
+</html>

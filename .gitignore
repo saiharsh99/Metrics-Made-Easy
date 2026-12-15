@@ -101,3 +101,6 @@ credentials.json
 *.key
 .credentials
 frontend/node_modules/.cache/default-development/12.pack
+
+# Chat viewer with embedded customer data (names, phone numbers)
+*.local.html
