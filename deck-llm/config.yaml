@@ -1,0 +1,56 @@
+# Which model backend `generate` uses unless --backend is given: local | remote | mock
+backend: local
+
+backends:
+  # The Omen PC. Ollama: install, then `ollama pull <model>`; it serves an
+  # OpenAI-compatible API on port 11434. llama.cpp's llama-server works too.
+  local:
+    base_url: http://localhost:11434/v1
+    model: qwen2.5:14b-instruct      # any tag you pulled; size it to the GPU's VRAM
+    temperature: 0.2
+    max_tokens: 4096
+    timeout_s: 300
+
+  # Rented GPU server running vLLM (`vllm serve <model> --api-key ...`).
+  # start_cmd / stop_cmd start it on demand and stop it after the run,
+  # e.g. RunPod:  runpodctl start pod <POD_ID>  /  runpodctl stop pod <POD_ID>
+  remote:
+    base_url: http://YOUR-SERVER:8000/v1
+    model: Qwen/Qwen2.5-14B-Instruct-AWQ
+    api_key_env: DECKLLM_REMOTE_API_KEY   # name of the env var holding the key, never the key
+    temperature: 0.2
+    max_tokens: 4096
+    timeout_s: 300
+    start_cmd: ""
+    stop_cmd: ""
+    stop_after: true
+    ready_timeout_s: 600
+
+warehouse:
+  # Use a READ-ONLY database user. The real URL usually holds a password, so
+  # put it in the env var below instead of this file, e.g.
+  #   postgresql+psycopg://deckllm_ro:...@host/db
+  #   snowflake://user:...@account/db/schema?warehouse=WH   (snowflake-sqlalchemy)
+  #   bigquery://project/dataset                            (sqlalchemy-bigquery)
+  url: sqlite:///sample/warehouse.db
+  url_env: DECKLLM_WAREHOUSE_URL
+  dialect: sqlite          # sqlglot dialect: postgres, snowflake, bigquery, tsql, ...
+  max_rows: 1000
+
+semantic_layer: semantic/sample_retail.yaml
+
+# Company template: path to a .pptx/.potx, and the names of its layouts.
+template: null
+layouts:
+  title: Title Slide
+  section: Section Header
+  content: Title and Content
+  title_only: Title Only
+
+slides: [5, 10]
+max_queries: 4
+max_repair_rounds: 2
+strict_numbers: true     # every number on a slide must trace to the data
+
+output_dir: out
+runs_dir: runs

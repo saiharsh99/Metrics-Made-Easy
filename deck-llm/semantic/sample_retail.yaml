@@ -1,0 +1,114 @@
+# Semantic layer: the business knowledge the model gets at run time.
+# This file describes the INVENTED sample warehouse. Copy it and describe your
+# own warehouse; `python -m deckllm check` tells you where it and the
+# warehouse disagree.
+
+business:
+  name: Sample Retail Co (invented)
+  description: >
+    Multi-region retailer selling electronics, home, apparel and beauty
+    through online, retail-store and partner channels. Fiscal year = calendar year.
+  currency_symbol: "$"
+
+tone:
+  default: |
+    Confident, plain English. Lead with the answer, then the evidence.
+    No jargon without a definition. No exclamation marks or hype words.
+    Always say what changed, by how much, and why it matters.
+  audiences:
+    exec: |
+      Leadership audience: 5-7 slides, headline numbers first, one recommendation
+      or decision per deck. Detail goes in speaker notes.
+    analyst: |
+      Analyst audience: up to 10 slides, include tables, state definitions and caveats.
+    sales: |
+      Sales team: energetic but factual, focus on regions, channels and targets.
+
+tables:
+  - name: orders
+    description: One row per order line. Grain = order.
+    columns:
+      order_id: unique order id
+      order_date: ISO date 'YYYY-MM-DD'; month = substr(order_date, 1, 7)
+      region: North | South | East | West
+      channel: Online | Retail | Partner
+      product_category: Electronics | Home | Apparel | Beauty
+      units: units sold
+      revenue: net revenue in USD, after discounts
+      cost: cost of goods sold in USD
+  - name: targets
+    description: Monthly revenue target per region.
+    columns:
+      month: 'YYYY-MM'
+      region: as in orders.region
+      revenue_target: USD
+
+metrics:
+  - name: revenue
+    definition: SUM(orders.revenue)
+    description: net revenue
+    synonyms: [sales, turnover, topline]
+    format: currency
+  - name: gross_margin_pct
+    definition: (SUM(orders.revenue) - SUM(orders.cost)) / SUM(orders.revenue)
+    description: gross margin as a fraction of revenue
+    synonyms: [margin, profitability, gm]
+    format: percent
+  - name: orders
+    definition: COUNT(DISTINCT orders.order_id)
+    description: number of orders
+    synonyms: [order count, volume, transactions]
+    format: number
+  - name: aov
+    definition: SUM(orders.revenue) / COUNT(DISTINCT orders.order_id)
+    description: average order value
+    synonyms: [basket, average order value, ticket]
+    format: currency
+  - name: target_attainment_pct
+    definition: SUM(actual revenue) / SUM(targets.revenue_target), joined on month and region
+    description: share of revenue target achieved; 1.0 = on target
+    synonyms: [attainment, target, quota, plan]
+    format: percent
+
+glossary:
+  - term: H1
+    definition: first half of the calendar year, January to June
+  - term: run rate
+    definition: latest month's value multiplied by 12
+  - term: mix
+    definition: share of total revenue contributed by each channel or category
+
+example_queries:
+  - id: revenue_by_month
+    question: monthly revenue trend sales over time growth
+    sql: |
+      SELECT substr(order_date, 1, 7) AS month, ROUND(SUM(revenue), 2) AS revenue
+      FROM orders GROUP BY month ORDER BY month
+  - id: revenue_by_region
+    question: revenue by region in 2026 H1 regional performance
+    sql: |
+      SELECT region, ROUND(SUM(revenue), 2) AS revenue
+      FROM orders WHERE order_date >= '2026-01-01'
+      GROUP BY region ORDER BY revenue DESC
+  - id: margin_by_category
+    question: gross margin by product category profitability
+    sql: |
+      SELECT product_category,
+             ROUND(SUM(revenue), 2) AS revenue,
+             ROUND((SUM(revenue) - SUM(cost)) / SUM(revenue), 4) AS gross_margin_pct
+      FROM orders GROUP BY product_category ORDER BY revenue DESC
+  - id: target_attainment_by_region
+    question: target attainment by region 2026 H1 versus plan quota
+    sql: |
+      WITH actual AS (
+        SELECT substr(order_date, 1, 7) AS month, region, SUM(revenue) AS revenue
+        FROM orders GROUP BY month, region)
+      SELECT t.region, ROUND(SUM(a.revenue) / SUM(t.revenue_target), 4) AS target_attainment_pct
+      FROM targets t JOIN actual a ON a.month = t.month AND a.region = t.region
+      WHERE t.month >= '2026-01'
+      GROUP BY t.region ORDER BY target_attainment_pct DESC
+  - id: channel_mix
+    question: revenue by channel mix online retail partner
+    sql: |
+      SELECT channel, ROUND(SUM(revenue), 2) AS revenue
+      FROM orders GROUP BY channel ORDER BY revenue DESC

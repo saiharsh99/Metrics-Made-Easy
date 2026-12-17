@@ -1,0 +1,7 @@
+# generated decks and run logs can hold warehouse data
+out/
+runs/
+sample/warehouse.db
+.venv/
+__pycache__/
+.pytest_cache/

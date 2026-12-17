@@ -1,0 +1,13 @@
+python-pptx>=1.0
+pydantic>=2.6
+PyYAML>=6.0
+SQLAlchemy>=2.0
+sqlglot>=25
+openai>=1.40
+pytest>=8
+
+# Add the driver for your warehouse, e.g.:
+# psycopg[binary]          # Postgres / Redshift
+# snowflake-sqlalchemy     # Snowflake
+# sqlalchemy-bigquery      # BigQuery
+# pyodbc                   # SQL Server / Synapse
